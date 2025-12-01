@@ -1,0 +1,15 @@
+{
+  "last_sync_time": 1764556414,
+  "sync_records": [
+    {
+      "duration": 6.16740345954895,
+      "results": {
+        "dishes": false,
+        "categories": false,
+        "cuisines": false
+      },
+      "success": false,
+      "timestamp": 1764556414
+    }
+  ]
+}

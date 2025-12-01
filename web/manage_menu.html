@@ -1,0 +1,780 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>菜单管理 - 菜品数据管理系统 (增强版)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.css">
+    <style>
+        body {
+            font-family: 'Poppins', 'Microsoft YaHei', sans-serif;
+        }
+        .pro-shadow {
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
+        }
+        .card-hover {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-6 md:p-12">
+
+    <div id="app" class="max-w-7xl mx-auto">
+        
+        <div v-if="message" 
+             :class="{'bg-green-100 border-green-400 text-green-700': message.type === 'success', 
+                      'bg-red-100 border-red-400 text-red-700': message.type === 'error', 
+                      'bg-blue-100 border-blue-400 text-blue-700': message.type === 'info',
+                      'bg-yellow-100 border-yellow-400 text-yellow-700': message.type === 'warning'}"
+             class="fixed top-5 left-1/2 -translate-x-1/2 p-4 rounded-lg border-l-4 shadow-lg z-[100] transition-opacity duration-300">
+            <p class="font-medium">{{ message.text }}</p>
+        </div>
+
+        <h1 class="text-4xl font-extrabold mb-10 text-center text-gray-900 tracking-tight">🍽️ 菜单管理系统</h1>
+        
+        <div class="bg-white p-6 rounded-2xl pro-shadow border border-gray-200 mb-8">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="text-xl font-semibold text-gray-700">
+                    菜品列表 <span class="text-orange-600">({{ dishes.length }} 个菜品)</span>
+                </div>
+                <div class="flex gap-3">
+                    <a href="./admin_dashboard.html" 
+                        class="px-6 py-3 bg-gray-600 text-white font-medium rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2">
+                        🏠 返回管理主页
+                    </a>
+                    <a href="./add_dish.html" target="_blank" 
+                        class="px-6 py-3 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2">
+                        ➕ 添加新菜品
+                    </a>
+                    <a href="./index.html" target="_blank" 
+                        class="px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2">
+                        👀 查看主页
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white p-6 rounded-2xl pro-shadow border border-gray-200 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">搜索菜品</label>
+                    <input type="text" v-model="searchQuery" placeholder="输入菜品名称" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">按菜系筛选</label>
+                    <select v-model="selectedCuisine" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-colors">
+                        <option value="">全部菜系</option>
+                        <option v-for="cuisine in uniqueCuisines.filter(c => c !== '自定义分类')" :key="cuisine" :value="cuisine">{{ cuisine }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">排序方式</label>
+                    <select v-model="sortBy" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-colors">
+                        <option value="name_asc">名称正序</option>
+                        <option value="name_desc">名称倒序</option>
+                        <option value="time_asc">创建时间正序</option>
+                        <option value="time_desc">创建时间倒序</option>
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <button @click="refreshDishes" 
+                            class="px-4 py-2 bg-gray-600 text-white font-medium rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2">
+                        🔄 刷新数据
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 菜系管理区域 -->
+        <div class="bg-white p-6 rounded-2xl pro-shadow border border-gray-200 mb-8">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">🍜 菜系管理</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div v-for="cuisine in uniqueCuisines.filter(c => c !== '自定义分类')" :key="cuisine" class="bg-gray-50 p-4 rounded-lg flex justify-between items-center">
+                    <span class="font-medium text-gray-700">{{ cuisine }}</span>
+                    <div class="flex gap-2">
+                        <button @click="editCuisine(cuisine)" 
+                                class="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors">
+                            ✏️ 编辑
+                        </button>
+                        <button @click="deleteCuisine(cuisine)" 
+                                class="px-3 py-1 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 transition-colors">
+                            🗑️ 删除
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-2xl pro-shadow border border-gray-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                图片
+                            </th>
+                            <th scope="col" class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                菜品名称
+                            </th>
+                            <th scope="col" class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                菜系
+                            </th>
+                            <th scope="col" class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                主要食材
+                            </th>
+                            <th scope="col" class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                创建时间
+                            </th>
+                            <th scope="col" class="px-6 py-4 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                操作
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        <tr v-for="dish in sortedFilteredDishes" :key="dish.id" class="hover:bg-gray-50 transition-colors">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="w-16 h-16 rounded-lg overflow-hidden">
+                                    <img :src="dish.versions[0] ? dish.versions[0].image_url : './placeholder.jpg'" :alt="dish.name" 
+                                            class="w-full h-full object-cover">
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm font-medium text-gray-900">{{ dish.name }}</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 text-orange-800">
+                                    {{ dish.cuisine }}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="text-sm text-gray-500 max-w-xs">
+                                    {{ dish.ingredients.join(', ') }}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm text-gray-500">{{ formatDate(dish.timestamp) }}</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                <button @click="editDish(dish)" 
+                                        class="text-blue-600 hover:text-blue-900 mr-3">
+                                    ✏️ 编辑
+                                </button>
+                                <button @click="deleteDish(dish)" 
+                                        class="text-red-600 hover:text-red-900">
+                                    🗑️ 删除
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-6 py-4 bg-gray-50 border-t">
+                <div class="text-sm text-gray-600">
+                    共 {{ dishes.length }} 个菜品，当前显示 {{ sortedFilteredDishes.length }} 个
+                </div>
+            </div>
+        </div>
+
+        <!-- 编辑菜系模态框 -->
+        <div v-if="showEditCuisineModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+                <div class="flex justify-between items-start mb-6">
+                    <h3 class="text-2xl font-bold text-gray-900">✏️ 编辑菜系</h3>
+                    <button @click="showEditCuisineModal = false" class="text-gray-500 hover:text-gray-700 text-xl">
+                        ✕
+                    </button>
+                </div>
+                <form @submit.prevent="updateCuisine">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">当前菜系名称</label>
+                        <input type="text" v-model="editingCuisine.oldName" disabled 
+                               class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50">
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">新菜系名称</label>
+                        <input type="text" v-model="editingCuisine.newName" placeholder="输入新的菜系名称" 
+                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors">
+                    </div>
+                    <div class="flex gap-3">
+                        <button type="button" @click="showEditCuisineModal = false" 
+                                class="flex-1 px-4 py-2 bg-gray-600 text-white font-medium rounded-lg hover:bg-gray-700 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit" 
+                                class="flex-1 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
+                            保存修改
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div v-if="filteredDishes.length === 0 && !message" 
+             class="bg-white p-12 rounded-2xl pro-shadow border border-gray-200 text-center mt-8">
+            <div class="text-gray-400 text-6xl mb-4">🍴</div>
+            <h3 class="text-xl font-semibold text-gray-600 mb-2">暂无菜品数据</h3>
+            <p class="text-gray-500 mb-6">点击"添加新菜品"按钮开始创建你的菜单</p>
+            <a href="./add_dish.html" target="_blank" 
+               class="inline-block px-6 py-3 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors">
+                ➕ 添加新菜品
+            </a>
+        </div>
+        
+        <div v-if="showEditModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div class="bg-white rounded-2xl pro-shadow border border-gray-200 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+                <div class="p-6 border-b">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-2xl font-semibold text-gray-900">✏️ 编辑菜品</h2>
+                        <button @click="showEditModal = false" 
+                                class="text-gray-400 hover:text-gray-600 text-2xl font-bold">
+                            ×
+                        </button>
+                    </div>
+                </div>
+                
+                <form @submit.prevent="updateDish" class="p-6">
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">菜品名称 <span class="text-red-500">*</span></label>
+                        <input type="text" v-model="editingDish.name" required placeholder="如：法式香草烤羊排" 
+                               class="mt-1 block w-full border-2 border-gray-300 rounded-lg shadow-sm p-3 focus:ring-orange-500 focus:border-orange-500 transition duration-150">
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">菜系 <span class="text-red-500">*</span></label>
+                        
+                        <select v-model="editingDish.cuisine" required
+                                class="mt-1 block w-full border-2 border-gray-300 rounded-lg shadow-sm p-3 focus:ring-orange-500 focus:border-orange-500 transition duration-150">
+                            <option v-for="cuisine in uniqueCuisines" :key="cuisine" :value="cuisine">
+                                {{ cuisine }}
+                            </option>
+                        </select>
+                        
+                        <input v-if="isEditCustomCuisineMode" 
+                               type="text" v-model="editCustomCuisineInput" required placeholder="请输入新的菜系名称" 
+                               class="mt-2 block w-full border-2 border-gray-300 rounded-lg shadow-sm p-3 focus:ring-orange-500 focus:border-orange-500 transition duration-150">
+                    </div>
+
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">主要食材 <span class="text-red-500">*</span></label>
+                        <textarea v-model="editingIngredients" required rows="4" 
+                                  placeholder="例如：羊排, 迷迭香, 香草, 蒜瓣, 盐, 黑胡椒。用逗号分隔。" 
+                                  class="mt-1 block w-full border-2 border-gray-300 rounded-lg shadow-sm p-3 focus:ring-orange-500 focus:border-orange-500 transition duration-150"></textarea>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">菜品图片</label>
+                        <div class="flex flex-col md:flex-row items-start gap-4">
+                            <div class="w-32 h-32 rounded-lg overflow-hidden border-2 border-gray-300">
+                                <img :src="editingDish.image_url" alt="当前图片" 
+                                     class="w-full h-full object-cover">
+                            </div>
+                            <div class="flex-1 w-full">
+                                <label class="block w-full">
+                                    <span class="sr-only">选择新图片</span>
+                                    <input type="file" @change="onImageChange" accept="image/*" 
+                                           class="sr-only" id="editFileUpload">
+                                    <button type="button" @click="triggerEditFileUpload" 
+                                            class="w-full py-2 px-4 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors">
+                                        📸 更换图片（可选）
+                                    </button>
+                                </label>
+                                <p v-if="newImageFile && !isCropping" class="text-sm text-green-600 mt-1">
+                                    已选择新图片：{{ newImageFile.name }}
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <!-- 图片裁剪区域 -->
+                        <div v-if="isCropping" class="mt-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
+                            <h3 class="text-sm font-medium text-gray-700 mb-3">调整图片裁剪区域 (1:1 比例)</h3>
+                            <div class="relative w-full aspect-video bg-gray-100 overflow-hidden rounded-lg border border-gray-300">
+                                <img ref="cropImageRef" :src="cropImageSrc" class="w-full h-full object-contain" alt="待裁剪图片">
+                            </div>
+                            <div class="mt-3 flex justify-end gap-2">
+                                <button type="button" @click="cancelCropping" 
+                                        class="py-2 px-4 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors">
+                                    取消裁剪
+                                </button>
+                                <button type="button" @click="applyCropping" 
+                                        class="py-2 px-4 border border-transparent rounded-lg text-white bg-orange-600 hover:bg-orange-700 transition-colors">
+                                    应用裁剪
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-end gap-3 pt-4 border-t">
+                        <button type="button" @click="showEditModal = false" 
+                                class="px-6 py-3 bg-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-400 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit" :disabled="isUpdating" 
+                                class="px-6 py-3 bg-orange-600 text-white font-medium rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50">
+                            {{ isUpdating ? '💾 正在更新...' : '💾 保存更新' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
+
+        console.log('Vue应用开始初始化');
+
+        createApp({
+            setup() {
+                console.log('setup函数被调用');
+                const BACKEND_URL = "http://127.0.0.1:8000";
+                
+                // --- 核心状态 ---
+                const dishes = ref([]);
+                const searchQuery = ref('');
+                const selectedCuisine = ref('');
+                const sortBy = ref('time_desc');
+                const isUpdating = ref(false);
+                const message = ref(null); // 新增：用于显示通知消息
+                
+                // --- 编辑相关状态 ---
+                const showEditModal = ref(false);
+                const editingDish = reactive({});
+                const editingIngredients = ref('');
+                const newImageFile = ref(null);
+
+                // 图片裁剪相关状态
+                const isCropping = ref(false);
+                const cropImageSrc = ref('');
+                const cropImageRef = ref(null);
+                const cropper = ref(null);
+                const croppedImageBlob = ref(null);
+
+                // 自定义分类的临时输入
+                const editCustomCuisineInput = ref('');
+                // 菜系编辑状态
+                const showEditCuisineModal = ref(false);
+                const editingCuisine = ref({ oldName: '', newName: '' }); 
+                
+                // --- 计算属性 ---
+                
+                // 唯一菜系列表 (用于筛选和编辑下拉框)
+                const uniqueCuisines = computed(() => {
+                    const cuisines = [...new Set(dishes.value.map(d => d.cuisine).filter(c => c))];
+                    cuisines.sort((a, b) => a.localeCompare(b, 'zh-Hans-CN', {sensitivity: 'base'}));
+                    // 添加“自定义分类”选项用于编辑
+                    return ['自定义分类', ...cuisines];
+                });
+
+                // 检查编辑模式是否选择了自定义分类
+                const isEditCustomCuisineMode = computed(() => {
+                    return editingDish.cuisine === '自定义分类';
+                });
+
+                // 筛选菜品
+                const filteredDishes = computed(() => {
+                    return dishes.value.filter(dish => {
+                        const matchesSearch = dish.name.toLowerCase().includes(searchQuery.value.toLowerCase());
+                        const matchesCuisine = !selectedCuisine.value || dish.cuisine === selectedCuisine.value;
+                        return matchesSearch && matchesCuisine;
+                    });
+                });
+                
+                // 排序和筛选后的菜品
+                const sortedFilteredDishes = computed(() => {
+                    const sorted = [...filteredDishes.value];
+                    
+                    switch (sortBy.value) {
+                        case 'name_asc':
+                            sorted.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+                            break;
+                        case 'name_desc':
+                            sorted.sort((a, b) => b.name.localeCompare(a.name, 'zh-CN'));
+                            break;
+                        case 'time_asc':
+                            sorted.sort((a, b) => a.timestamp - b.timestamp);
+                            break;
+                        case 'time_desc':
+                            sorted.sort((a, b) => b.timestamp - a.timestamp);
+                            break;
+                    }
+                    return sorted;
+                });
+
+                // --- Watchers (监控) ---
+
+                // 监控编辑模式下的自定义分类输入，并同步到 editingDish.cuisine
+                watch(editCustomCuisineInput, (newValue) => {
+                    if (isEditCustomCuisineMode.value) {
+                        // 在实际提交时使用 editCustomCuisineInput，这里仅用于展示
+                        // editingDish.cuisine = newValue; 
+                    }
+                });
+
+                // 监控 editingDish.cuisine 的变化，如果切换为非自定义，则清空自定义输入
+                watch(() => editingDish.cuisine, (newValue, oldValue) => {
+                    // 仅在从自定义切换到非自定义时清空输入，避免在开启弹窗时被清空
+                    if (oldValue === '自定义分类' && newValue !== '自定义分类') {
+                        editCustomCuisineInput.value = '';
+                    }
+                });
+
+                // --- 核心方法 ---
+
+                // 格式化日期
+                const formatDate = (timestamp) => {
+                    if (!timestamp) return 'N/A';
+                    const date = new Date(timestamp * 1000);
+                    return date.toLocaleString('zh-CN', {
+                        year: 'numeric', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit'
+                    });
+                };
+
+                // 获取菜品数据
+                const fetchDishes = async () => {
+                    message.value = { text: '🔄 正在加载菜品数据...', type: 'info' };
+                    try {
+                        const response = await fetch(`${BACKEND_URL}/api/dishes`);
+                        if (!response.ok) throw new Error('API请求失败');
+                        const data = await response.json();
+                        
+                        dishes.value = data.map(dish => {
+                            return {
+                                id: dish.id, 
+                                dish_id: dish.id,
+                                name: dish.name,
+                                cuisine: dish.cuisine,
+                                ingredients_str: dish.ingredients_str,
+                                // 将字符串转为数组，用于展示
+                                ingredients: dish.ingredients_str ? dish.ingredients_str.split(',').map(i => i.trim()).filter(i => i) : [],
+                                versions: dish.versions,
+                                // 确保图片路径以/images/开头
+                                image_url: dish.versions && dish.versions.length > 0 && dish.versions[0].image_url
+                                    ? dish.versions[0].image_url 
+                                    : './placeholder.jpg',
+                                timestamp: dish.timestamp
+                            };
+                        });
+                        message.value = { text: `✅ 成功加载 ${dishes.value.length} 个菜品。`, type: 'success' };
+                    } catch (error) {
+                        console.error('获取菜品数据失败:', error);
+                        message.value = { text: '❌ 获取菜品数据失败，请检查后端服务。', type: 'error' };
+                    }
+                    // 1.5秒后清除消息
+                    setTimeout(() => { message.value = null; }, 1500); 
+                };
+                
+                // 刷新数据
+                const refreshDishes = () => {
+                    fetchDishes();
+                };
+                
+                // 组件挂载时获取数据
+                onMounted(fetchDishes);
+                
+                // 编辑菜品
+                const editDish = (dish) => {
+                    // 清理并赋值
+                    Object.assign(editingDish, dish);
+                    editingIngredients.value = dish.ingredients.join(', ');
+                    newImageFile.value = null;
+
+                    // 检查当前菜系是否在 uniqueCuisines 中，如果不在，则默认选择“自定义分类”
+                    if (!uniqueCuisines.value.includes(dish.cuisine)) {
+                        // 将当前的非标准菜系放入自定义输入框
+                        editCustomCuisineInput.value = dish.cuisine;
+                        // 将下拉框设置为“自定义分类”
+                        editingDish.cuisine = '自定义分类';
+                    } else {
+                        editCustomCuisineInput.value = ''; // 如果是现有分类，清空自定义输入
+                    }
+                    
+                    showEditModal.value = true;
+                };
+                
+                // 触发文件上传
+                const triggerEditFileUpload = () => {
+                    document.getElementById('editFileUpload').click();
+                };
+                
+                // 处理图片选择
+                const onImageChange = (event) => {
+                    if (event.target.files.length > 0) {
+                        newImageFile.value = event.target.files[0];
+                        
+                        // 开始裁剪流程
+                        isCropping.value = true;
+                        
+                        // 加载图片用于裁剪
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            cropImageSrc.value = e.target.result;
+                            
+                            // 等待图片加载完成后初始化裁剪器
+                            setTimeout(() => {
+                                if (cropper.value) {
+                                    cropper.value.destroy();
+                                }
+                                
+                                const image = cropImageRef.value;
+                                if (image) {
+                                    cropper.value = new Cropper(image, {
+                                        aspectRatio: 1 / 1,
+                                        viewMode: 1,
+                                        autoCropArea: 0.8,
+                                        responsive: true,
+                                        background: false
+                                    });
+                                }
+                            }, 100);
+                        };
+                        reader.readAsDataURL(newImageFile.value);
+                    }
+                };
+                
+                // 取消裁剪
+                const cancelCropping = () => {
+                    isCropping.value = false;
+                    newImageFile.value = null;
+                    cropImageSrc.value = '';
+                    croppedImageBlob.value = null;
+                    
+                    if (cropper.value) {
+                        cropper.value.destroy();
+                        cropper.value = null;
+                    }
+                };
+                
+                // 应用裁剪
+                const applyCropping = () => {
+                    if (cropper.value) {
+                        // 获取裁剪后的Canvas
+                        const canvas = cropper.value.getCroppedCanvas({
+                            width: 800,
+                            height: 600,
+                            fillColor: '#fff',
+                            imageSmoothingEnabled: true,
+                            imageSmoothingQuality: 'high'
+                        });
+                        
+                        // 将Canvas转换为Blob
+                        canvas.toBlob((blob) => {
+                            if (blob) {
+                                croppedImageBlob.value = blob;
+                                // 更新预览图
+                                const reader = new FileReader();
+                                reader.onload = (e) => {
+                                    editingDish.image_url = e.target.result;
+                                };
+                                reader.readAsDataURL(blob);
+                                
+                                // 完成裁剪
+                                isCropping.value = false;
+                                if (cropper.value) {
+                                    cropper.value.destroy();
+                                    cropper.value = null;
+                                }
+                            }
+                        }, 'image/jpeg', 0.9);
+                    }
+                };
+                
+                // 更新菜品
+                const updateDish = async () => {
+                    let finalCuisine = editingDish.cuisine;
+
+                    if (isEditCustomCuisineMode.value) {
+                         finalCuisine = editCustomCuisineInput.value;
+                    }
+
+                    if (!editingDish.name || !finalCuisine || !editingIngredients.value) {
+                         message.value = { text: '⚠️ 请填写所有必填字段（名称、菜系、食材）', type: 'warning' };
+                        return;
+                    }
+
+                    try {
+                        isUpdating.value = true;
+                        message.value = { text: `💾 正在更新菜品 ${editingDish.name}...`, type: 'info' };
+                        
+                        const formData = new FormData();
+                        formData.append('name', editingDish.name);
+                        formData.append('cuisine', finalCuisine);
+                        formData.append('ingredients_str', editingIngredients.value);
+                        
+                        if (croppedImageBlob.value) {
+                            // 使用裁剪后的图片Blob
+                            formData.append('image_file', croppedImageBlob.value, 'dish_image.jpeg');
+                        } else if (newImageFile.value) {
+                            // 如果没有裁剪，使用原始图片
+                            formData.append('image_file', newImageFile.value);
+                        }
+                        
+                        const response = await fetch(`${BACKEND_URL}/api/dish/${editingDish.dish_id}`, {
+                            method: 'PUT',
+                            body: formData
+                        });
+                        
+                        if (response.ok) {
+                            showEditModal.value = false;
+                            await fetchDishes(); // 刷新数据，fetchDishes内部会更新message
+                        } else {
+                            const error = await response.json();
+                            console.error('更新失败:', error);
+                            message.value = { text: `❌ 更新失败: ${error.detail || '未知错误'}`, type: 'error' };
+                        }
+                    } catch (error) {
+                        console.error('更新失败:', error);
+                        message.value = { text: `🔥 更新失败：${error.message || '网络或服务器错误'}`, type: 'error' };
+                    } finally {
+                        isUpdating.value = false;
+                        setTimeout(() => { message.value = null; }, 3000); 
+                    }
+                };
+                
+                // 删除菜品
+                const deleteDish = async (dish) => {
+                    // 使用简单的字符串拼接确保兼容性
+                    if (!confirm("确定要删除菜品'" + dish.name + "'吗？此操作不可恢复。")) {
+                        return;
+                    }
+                    
+                    try {
+                        message.value = { text: "🗑️ 正在删除菜品 " + dish.name + "...", type: 'info' };
+                        const response = await fetch(BACKEND_URL + "/api/dish/" + dish.dish_id, {
+                            method: 'DELETE'
+                        });
+                        
+                        if (response.ok) {
+                            await fetchDishes(); // 刷新数据
+                            message.value = { text: "✅ 菜品 \"" + dish.name + "\" 已成功删除。", type: 'success' };
+                        } else {
+                            const error = await response.json();
+                            console.error('删除失败:', error);
+                            message.value = { text: "❌ 删除失败: " + (error.detail || '未知错误'), type: 'error' };
+                        }
+                    } catch (error) {
+                        console.error('删除失败:', error);
+                        message.value = { text: '🔥 删除失败，请检查网络连接。', type: 'error' };
+                    } finally {
+                        setTimeout(() => { message.value = null; }, 3000); 
+                    }
+                };
+                
+                // 编辑菜系
+                const editCuisine = (cuisine) => {
+                    editingCuisine.value = { oldName: cuisine, newName: cuisine };
+                    showEditCuisineModal.value = true;
+                };
+                
+                // 更新菜系
+                const updateCuisine = async () => {
+                    if (!editingCuisine.value.newName.trim()) {
+                        message.value = { text: '⚠️ 菜系名称不能为空', type: 'warning' };
+                        return;
+                    }
+                    
+                    try {
+                        message.value = { text: `💾 正在更新菜系 ${editingCuisine.value.oldName}...`, type: 'info' };
+                        
+                        // 遍历所有菜品，更新使用该菜系的菜品
+                        for (const dish of dishes.value) {
+                            if (dish.cuisine === editingCuisine.value.oldName) {
+                                // 更新菜品的菜系
+                                const formData = new FormData();
+                                formData.append('name', dish.name);
+                                formData.append('cuisine', editingCuisine.value.newName);
+                                formData.append('ingredients_str', dish.ingredients.join(', '));
+                                
+                                const response = await fetch(`${BACKEND_URL}/api/dish/${dish.dish_id}`, {
+                                    method: 'PUT',
+                                    body: formData
+                                });
+                                
+                                if (!response.ok) {
+                                    throw new Error(`更新菜品 ${dish.name} 失败`);
+                                }
+                            }
+                        }
+                        
+                        // 刷新数据
+                        await fetchDishes();
+                        showEditCuisineModal.value = false;
+                        message.value = { text: `✅ 菜系 "${editingCuisine.value.oldName}" 已成功更新为 "${editingCuisine.value.newName}"`, type: 'success' };
+                    } catch (error) {
+                        console.error('更新菜系失败:', error);
+                        message.value = { text: `❌ 更新菜系失败: ${error.message}`, type: 'error' };
+                    } finally {
+                        setTimeout(() => { message.value = null; }, 3000); 
+                    }
+                };
+                
+                // 删除菜系
+                const deleteCuisine = async (cuisine) => {
+                    // 先显示确认对话框，使用简单的字符串拼接确保兼容性
+                    if (!confirm("确定要删除菜系'" + cuisine + "'吗？此操作不可恢复。")) {
+                        return;
+                    }
+                    
+                    try {
+                        // 检查是否有菜品使用该菜系
+                        const dishesUsingCuisine = dishes.value.filter(dish => dish.cuisine === cuisine);
+                        if (dishesUsingCuisine.length > 0) {
+                            message.value = { text: "⚠️ 无法删除，有 " + dishesUsingCuisine.length + " 个菜品正在使用该菜系", type: 'warning' };
+                            return;
+                        }
+                        
+                        message.value = { text: "🗑️ 正在删除菜系 " + cuisine + "...", type: 'info' };
+                        
+                        // 调用API删除菜系
+                        const response = await fetch(BACKEND_URL + "/api/cuisine/" + encodeURIComponent(cuisine), {
+                            method: 'DELETE'
+                        });
+                        
+                        if (response.ok) {
+                            await fetchDishes(); // 刷新数据
+                            message.value = { text: "✅ 菜系 \"" + cuisine + "\" 已成功删除。", type: 'success' };
+                        } else {
+                            const error = await response.json();
+                            console.error('删除菜系失败:', error);
+                            message.value = { text: "❌ 删除菜系失败: " + (error.detail || error.message), type: 'error' };
+                        }
+                    } catch (error) {
+                        console.error('删除菜系失败:', error);
+                        message.value = { text: "❌ 删除菜系失败: " + error.message, type: 'error' };
+                    } finally {
+                        setTimeout(() => { message.value = null; }, 3000); 
+                    }
+                };
+                
+                return {
+                    dishes, searchQuery, selectedCuisine, sortBy, isUpdating, 
+                    filteredDishes, sortedFilteredDishes, uniqueCuisines, 
+                    showEditModal, editingDish, editingIngredients, newImageFile,
+                    message, 
+                    isEditCustomCuisineMode, editCustomCuisineInput, 
+                    showEditCuisineModal, editingCuisine,
+                    // 图片裁剪相关
+                    isCropping, cropImageSrc, cropImageRef, croppedImageBlob,
+                    cancelCropping, applyCropping,
+
+                    refreshDishes, formatDate, editDish, 
+                    triggerEditFileUpload, onImageChange, updateDish, deleteDish,
+                    editCuisine, updateCuisine, deleteCuisine
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

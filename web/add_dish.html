@@ -1,0 +1,369 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>鑿滃搧鏁版嵁褰曞叆涓庤鍓伐锟?- 楂樼骇锟?/title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.css">
+    
+    <style>
+        /* 鑷畾锟?Tailwind 閰嶇疆 */
+        :root {
+            --color-primary: 239 68 68; /* Red-500 for a pop */
+        }
+        body {
+            font-family: 'Poppins', 'Microsoft YaHei', sans-serif;
+        }
+        .pro-shadow {
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-6 md:p-12">
+
+    <div id="app" class="max-w-6xl mx-auto">
+        <h1 class="text-4xl font-extrabold mb-10 text-center text-gray-900 tracking-tight">馃嵔锟?鑿滃搧濯掍綋璧勪骇宸ヤ綔锟?/h1>
+        
+        <!-- 瀵艰埅鎸夐挳 -->
+        <div class="flex justify-end mb-6 gap-3">
+            <a href="./admin_dashboard.html" 
+               class="px-6 py-3 bg-gray-600 text-white font-medium rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2">
+                馃彔 杩斿洖绠＄悊涓婚〉
+            </a>
+            <a href="./manage_menu.html" target="_blank"
+               class="px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2">
+                馃搵 鑿滃崟绠＄悊
+            </a>
+        </div>
+        
+        <div class="bg-white p-8 md:p-10 rounded-2xl pro-shadow border border-gray-200">
+            
+            <div class="flex justify-around items-center mb-8 border-b pb-4">
+                <div :class="{'text-orange-600 font-semibold': step === 1, 'text-gray-400': step !== 1}" class="text-lg transition-colors">
+                    <span class="mr-2">锟?/span> 涓婁紶 & 浼樺寲鍥剧墖
+                </div>
+                <div class="h-px w-1/4 bg-gray-300 mx-4"></div>
+                <div :class="{'text-orange-600 font-semibold': step === 2, 'text-gray-400': step !== 2}" class="text-lg transition-colors">
+                    <span class="mr-2">锟?/span> 褰曞叆鑿滃搧淇℃伅 & 鎻愪氦
+                </div>
+            </div>
+
+            <div v-show="step === 1" class="grid lg:grid-cols-2 gap-10">
+                
+                <div>
+                    <h2 class="text-2xl font-semibold mb-6 text-gray-700">1. 鍥剧墖瑁佸壀涓庨鏍奸€夋嫨</h2>
+                    
+                    <label class="block w-full mb-6">
+                        <span class="sr-only">閫夋嫨鍥剧墖</span>
+                        <input type="file" @change="onFileChange" accept="image/*" class="sr-only" id="fileUpload">
+                        <button type="button" @click="triggerFileUpload" 
+                                :disabled="imageLoading"
+                                class="w-full py-3 px-6 border border-transparent rounded-xl shadow-lg text-lg font-medium text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-orange-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span v-if="imageLoading" class="flex items-center justify-center">
+                                馃攧 姝ｅ湪鍔犺浇...
+                            </span>
+                            <span v-else>
+                                馃柤锟?{{ imgSrc ? '閲嶆柊閫夋嫨鍥剧墖' : '鐐瑰嚮涓婁紶鑿滃搧鍥剧墖' }}
+                            </span>
+                        </button>
+                    </label>
+
+                    <div class="grid grid-cols-1 gap-4">
+                        <div class="rounded-xl overflow-hidden border-2 border-dashed border-gray-300">
+                            <h3 class="text-xs font-medium text-gray-500 p-2 bg-gray-50 border-b">瑁佸壀鍘熷浘 (1:1 姣斾緥)</h3>
+                            <div v-if="imgSrc" class="relative w-full aspect-video bg-gray-100 overflow-hidden">
+                                <img id="imageToCrop" :src="imgSrc" class="w-full h-full object-contain" alt="寰呰鍓浘锟?>
+                            </div>
+                            <div v-else class="w-full aspect-video bg-gray-50 flex items-center justify-center text-gray-400 text-sm">
+                                涓婁紶鍥剧墖鍚庡湪姝よ锟?
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div v-if="imgSrc" class="mt-3 flex justify-end">
+                        <button type="button" @click="clearImage" 
+                                class="px-3 py-1 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+                            馃棏锟?鍒犻櫎鍥剧墖锛岄噸鏂颁笂锟?
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="imgSrc" class="p-4 md:p-6 bg-gray-50 rounded-xl border border-gray-200 self-start">
+                    <button type="button" @click="nextStep" :disabled="!cropper" 
+                            class="mt-6 w-full py-3 px-6 border border-transparent rounded-xl shadow-lg text-lg font-medium text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-orange-500 transition-all duration-300 disabled:opacity-50">
+                        涓嬩竴姝ワ細濉啓鑿滃搧淇℃伅 &rarr;
+                    </button>
+                </div>
+            </div>
+
+            <div v-show="step === 2">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-700">3. 鑿滃搧淇℃伅褰曞叆</h2>
+                <form @submit.prevent="submitDish" class="max-w-2xl mx-auto">
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">鑿滃搧鍚嶇О <span class="text-red-500">*</span></label>
+                        <input type="text" v-model="dish.name" required placeholder="濡傦細娉曞紡棣欒崏鐑ょ緤锟?
+                               class="mt-1 block w-full border-2 border-gray-300 rounded-lg shadow-sm p-3 focus:ring-orange-500 focus:border-orange-500 transition duration-150">
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">鑿滅郴 (鍒嗙被) <span class="text-red-500">*</span></label>
+                        <div class="grid grid-cols-12 gap-2">
+                            <div class="col-span-10">
+                                <select 
+                                    v-model="dish.cuisine" 
+                                    @change="showCustomCuisine = dish.cuisine === 'custom'"
+                                    required 
+                                    class="mt-1 block w-full border-2 border-gray-300 rounded-lg shadow-sm p-3 bg-white focus:ring-orange-500 focus:border-orange-500 transition duration-150"
+                                >
+                                    <option value="" disabled>璇烽€夋嫨鐜版湁鍒嗙被鎴栬嚜瀹氫箟</option>
+                                    <option v-for="cuisine in sortedCuisines" :key="cuisine" :value="cuisine">{{ cuisine }}</option>
+                                    <option value="custom">鑷畾涔夊垎锟?/option>
+                                </select>
+                            </div>
+                            <button 
+                                type="button" 
+                                @click="toggleCustomCuisine"
+                                class="col-span-2 mt-1 py-3 px-3 border border-orange-600 rounded-lg shadow-sm text-sm font-medium text-orange-600 bg-orange-50 hover:bg-orange-100 focus:outline-none transition-colors"
+                            >
+                                <span v-if="showCustomCuisine">鍙栨秷</span>
+                                <span v-else>+ 鑷畾锟?/span>
+                            </button>
+                        </div>
+                        
+                        <div v-if="showCustomCuisine" class="mt-3">
+                            <input 
+                                type="text" 
+                                v-model="customCuisine" 
+                                @input="dish.cuisine = customCuisine"
+                                placeholder="杈撳叆鑷畾涔夊垎绫诲悕绉帮紝濡傦細鍒嗗瓙鏂欑悊" 
+                                required 
+                                class="mt-1 block w-full border-2 border-orange-400 rounded-lg shadow-inner p-3 focus:ring-orange-500 focus:border-orange-500 transition duration-150"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="mb-8">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">涓昏椋熸潗鍙婅锟?(鐢ㄤ簬鎼滅储) <span class="text-red-500">*</span></label>
+                        <textarea v-model="dish.ingredients_str" required rows="4" placeholder="渚嬪锛氱緤锟? 杩疯凯锟? 棣欒崏, 钂滅摚, 锟? 榛戣儭妞掋€傜敤閫楀彿鍒嗛殧锟?
+                                     class="mt-1 block w-full border-2 border-gray-300 rounded-lg shadow-sm p-3 focus:ring-orange-500 focus:border-orange-500 transition duration-150"></textarea>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <button type="button" @click="step = 1" class="py-2 px-4 text-gray-600 hover:text-orange-600 transition-colors">
+                            &larr; 杩斿洖涓婁竴锟?
+                        </button>
+                        <button type="submit" :disabled="!isReadyToSubmit || submitting" 
+                                class="w-1/2 py-4 px-6 border border-transparent rounded-xl shadow-xl text-xl font-bold text-white bg-red-500 hover:bg-red-600 focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-red-400 disabled:opacity-50 transition-all duration-300">
+                            {{ submitting ? '馃捑 姝ｅ湪鎻愪氦鏁版嵁...' : '锟?鎻愪氦骞朵繚瀛樿彍锟? }}
+                        </button>
+                    </div>
+                    
+                    <div v-if="message" :class="message.type === 'success' ? 'bg-green-50 border-green-400 text-green-700' : 'bg-red-50 border-red-400 text-red-700'" 
+                         class="mt-6 p-4 rounded-lg border-l-4 font-medium transition-all duration-500 transform animate-fadeIn scale-100 opacity-100">
+                        {{ message.text }}
+                        <a v-if="message.type === 'success'" href="./index.html" target="_blank" class="text-blue-600 underline ml-2 hover:text-blue-800">鏌ョ湅涓婚〉</a>
+                        <button type="button" @click="message = null" class="ml-4 text-sm text-gray-500 hover:text-gray-700 transition-colors">脳</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, computed, nextTick, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                // 娉ㄦ剰锛氳纭繚锟?URL 瀵瑰簲鐨勫悗绔湇鍔℃鍦ㄨ繍琛屽苟閰嶇疆锟?CORS
+                const BACKEND_URL = "http://localhost:8000"; 
+                const cropper = ref(null);
+                const imgSrc = ref('');
+
+                const submitting = ref(false);
+                const message = ref(null);
+                const cuisines = ref(['涓', '瑗块', '鏃ュ紡', '鐢滅偣', '楗搧']); 
+                const showCustomCuisine = ref(false);
+                const customCuisine = ref('');
+                const step = ref(1);
+                const imageLoading = ref(false); 
+                
+                const dish = reactive({
+                    name: '',
+                    cuisine: '',
+                    ingredients_str: '',
+                });
+
+                const sortedCuisines = computed(() => {
+                    const list = [...new Set(cuisines.value)].filter(c => c !== 'custom' && c);
+                    return list.sort((a, b) => a.localeCompare(b, 'zh-Hans-CN', {sensitivity: 'base'}));
+                });
+                
+                // --- 1. 鏁版嵁鍔犺浇涓庡悓锟?---
+                const fetchCuisines = async () => {
+                    try {
+                        const response = await fetch(`${BACKEND_URL}/api/cuisines`); 
+                        if (response.ok) {
+                            const data = await response.json();
+                            if (Array.isArray(data)) {
+                                cuisines.value = data;
+                            } else if (data.cuisines) {
+                                cuisines.value = data.cuisines;
+                            } else {
+                                // 鍏煎鐜版湁鐨勮彍鍝佸垪琛ˋPI
+                                const response = await fetch(`${BACKEND_URL}/api/dishes`);
+                                if (response.ok) {
+                                    const dishes = await response.json();
+                                    const existingCuisines = [...new Set(dishes.map(d => d.cuisine))];
+                                    cuisines.value = [...new Set([...cuisines.value, ...existingCuisines])];
+                                }
+                            }
+                        }
+                    } catch (error) {
+                        console.warn("鑾峰彇鍒嗙被鍒楄〃澶辫触锛屼娇鐢ㄩ粯璁ゅ垪锟?", error);
+                    }
+                };
+                
+                onMounted(fetchCuisines);
+                
+
+                
+                // --- 3. 浜や簰涓庢楠ゆ帶锟?---
+                const triggerFileUpload = () => {
+                    document.getElementById('fileUpload').click();
+                };
+
+                const clearImage = () => {
+                    imgSrc.value = '';
+                    if (cropper.value) {
+                        cropper.value.destroy();
+                        cropper.value = null;
+                    }
+                    step.value = 1;
+                };
+
+                const onFileChange = (event) => {
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    imageLoading.value = true;
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        imgSrc.value = e.target.result;
+                        if (cropper.value) cropper.value.destroy();
+
+                        nextTick(() => {
+                            const image = document.getElementById('imageToCrop');
+                            cropper.value = new Cropper(image, {
+            aspectRatio: 1 / 1,
+                                viewMode: 1, 
+                                dragMode: 'move',
+                                autoCropArea: 0.8,
+                                cropBoxMovable: true,
+                                cropBoxResizable: true,
+                                ready: () => {
+                                    imageLoading.value = false;
+                                }
+                            });
+                        });
+                    };
+                    reader.readAsDataURL(file);
+                };
+
+                const nextStep = () => {
+                    if (cropper.value) {
+                        step.value = 2;
+                    }
+                };
+
+                const toggleCustomCuisine = () => {
+                    showCustomCuisine.value = !showCustomCuisine.value;
+                    if (showCustomCuisine.value) {
+                        dish.cuisine = customCuisine.value;
+                    } else {
+                        dish.cuisine = '';
+                        customCuisine.value = '';
+                    }
+                };
+                
+                // --- 4. 鎻愪氦閫昏緫 ---
+                const isReadyToSubmit = computed(() => {
+                    const cuisineCheck = dish.cuisine === 'custom' ? customCuisine.value : dish.cuisine;
+                    return dish.name && cuisineCheck && dish.ingredients_str;
+                });
+
+                const submitDish = async () => {
+                    if (!isReadyToSubmit.value || !cropper.value) {
+                        message.value = { text: "璇峰畬鎴愬浘鐗囪鍓拰鎵€鏈夊繀濉〃鍗曚俊鎭殑濉啓锟?, type: 'error' };
+                        return;
+                    }
+
+                    submitting.value = true;
+                    message.value = null;
+
+                    try {
+                                        const croppedCanvas = cropper.value.getCroppedCanvas();
+                const imageBlob = await new Promise(resolve => {
+                    croppedCanvas.toBlob(resolve, 'image/jpeg', 0.9);
+                });
+
+                const formData = new FormData();
+                formData.append('name', dish.name);
+                const finalCuisine = dish.cuisine === 'custom' ? customCuisine.value : dish.cuisine;
+                formData.append('cuisine', finalCuisine);
+                formData.append('ingredients_str', dish.ingredients_str);
+                formData.append('image_file', imageBlob, 'dish_image.jpeg');ge.jpeg');
+                        const finalCuisine = dish.cuisine === 'custom' ? customCuisine.value : dish.cuisine;
+                        const response = await fetch(`${BACKEND_URL}/api/dish/submit`, {
+                            method: 'POST',
+                            body: formData,
+                        });
+                        
+                        const result = await response.json();
+
+                        if (response.ok) {
+                            // result鏈韩灏辨槸Dish瀵硅薄锛岀洿鎺ヨ闂畁ame灞烇拷?
+                            message.value = { text: "锟?鎴愬姛鏀跺綍鑿滃搧: " + result.name, type: 'success' };
+                            
+                            // 鎴愬姛鍚庨噸缃墍鏈夌姸鎬佸拰UI
+                            Object.assign(dish, { name: '', cuisine: '', ingredients_str: '' });
+                            customCuisine.value = '';
+                            clearImage();
+                            fetchCuisines();
+                            step.value = 1; 
+                            
+                            // 3绉掑悗鑷姩闅愯棌鎴愬姛娑堟伅
+                            setTimeout(() => {
+                                message.value = null;
+                            }, 3000);
+                        } else {
+                            message.value = { text: "锟?鎻愪氦澶辫触: " + (result.detail || result.message), type: 'error' };
+                        }
+
+                    } catch (error) {
+                        console.error("鎻愪氦杩囩▼涓彂鐢熼敊锟?", error);
+                        message.value = { text: `馃敟 缃戠粶鎴栨湇鍔″櫒閿欒: ${error.message}`, type: 'error' };
+                    } finally {
+                        submitting.value = false;
+                    }
+                };
+
+                return {
+                    imgSrc, dish, message, submitting, isReadyToSubmit, step, imageLoading,
+                    onFileChange, submitDish, nextStep, triggerFileUpload, clearImage,
+                    sortedCuisines, showCustomCuisine, customCuisine, toggleCustomCuisine,
+                    cropper 
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
+
+
+
+

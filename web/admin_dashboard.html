@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - 菜品数据管理系统</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Poppins', 'Microsoft YaHei', sans-serif;
+        }
+        .pro-shadow {
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
+        }
+        /* 消息提示组件 */
+        .message {
+            position: fixed;
+            top: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            transition: opacity 0.3s;
+        }
+        /* 模态框样式 */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        .modal-content {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            max-width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        /* 卡片悬停效果 */
+        .card-hover {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-6 md:p-12">
+    <div id="app" class="max-w-7xl mx-auto">
+        <!-- 消息提示组件 -->
+        <div v-if="message" 
+             :class="{'bg-green-100 border-green-400 text-green-700': message.type === 'success', 
+                      'bg-red-100 border-red-400 text-red-700': message.type === 'error', 
+                      'bg-blue-100 border-blue-400 text-blue-700': message.type === 'info',
+                      'bg-yellow-100 border-yellow-400 text-yellow-700': message.type === 'warning'}"
+             class="message p-4 rounded-lg border-l-4 shadow-lg transition-opacity duration-300">
+            <p class="font-medium">{{ message.text }}</p>
+        </div>
+
+        <h1 class="text-4xl font-extrabold mb-10 text-center text-gray-900 tracking-tight">🏠 管理后台</h1>
+        
+        <div class="bg-white p-6 rounded-2xl pro-shadow border border-gray-200 mb-8">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="text-xl font-semibold text-gray-700">
+                    管理功能导航
+                </div>
+                <div class="flex gap-3">
+                    <a href="./index.html" target="_blank" 
+                        class="px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2">
+                        👀 查看主页
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-2xl pro-shadow border border-gray-200 card-hover">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center text-3xl">
+                        🍽️
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-1">菜单管理</h3>
+                        <p class="text-gray-600 mb-4">查看、编辑和删除菜品信息</p>
+                        <a href="./manage_menu.html" 
+                            class="inline-block px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
+                            进入管理
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-2xl pro-shadow border border-gray-200 card-hover">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center text-3xl">
+                        📋
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-1">订单管理</h3>
+                        <p class="text-gray-600 mb-4">查看和处理客户订单</p>
+                        <a href="./manage_orders.html" 
+                            class="inline-block px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors">
+                            进入管理
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white p-6 rounded-2xl pro-shadow border border-gray-200 mb-8">
+            <h2 class="text-2xl font-bold text-gray-900 mb-6">📊 系统统计</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div class="text-sm text-gray-500 mb-1">总菜品数</div>
+                    <div class="text-3xl font-bold text-gray-900">{{ dishes.length }}</div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div class="text-sm text-gray-500 mb-1">菜系数量</div>
+                    <div class="text-3xl font-bold text-gray-900">{{ cuisines.length }}</div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div class="text-sm text-gray-500 mb-1">今日订单</div>
+                    <div class="text-3xl font-bold text-gray-900">0</div>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div class="text-sm text-gray-500 mb-1">系统状态</div>
+                    <div class="text-3xl font-bold text-green-600">✅ 正常</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white p-6 rounded-2xl pro-shadow border border-gray-200">
+            <h2 class="text-2xl font-bold text-gray-900 mb-6">🍽️ 最新菜品</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div v-for="dish in latestDishes" :key="dish.dish_id" class="bg-gray-50 p-4 rounded-xl border border-gray-200 card-hover">
+                    <div class="flex gap-4">
+                        <div class="w-20 h-20 rounded-lg overflow-hidden">
+                            <img :src="dish.versions[0] ? dish.versions[0].image_url : './placeholder.jpg'" :alt="dish.name" 
+                                 class="w-full h-full object-cover">
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-1">{{ dish.name }}</h3>
+                            <div class="text-sm text-gray-500 mb-2">{{ dish.cuisine }}</div>
+                            <div class="text-xs text-gray-500 mb-3">
+                                {{ dish.ingredients_str.split(',').slice(0, 3).join(', ') }}{{ dish.ingredients_str.split(',').length > 3 ? '...' : '' }}
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <div class="text-xs text-gray-500">
+                                    {{ formatDate(dish.timestamp) }}
+                                </div>
+                                <a href="./manage_menu.html" 
+                                    class="text-sm text-blue-600 hover:text-blue-900">
+                                    查看详情
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div v-if="latestDishes.length === 0" class="col-span-full bg-gray-50 p-12 text-center rounded-xl border border-gray-200">
+                    <div class="text-gray-400 text-6xl mb-4">🍴</div>
+                    <h3 class="text-xl font-semibold text-gray-600 mb-2">暂无菜品数据</h3>
+                    <p class="text-gray-500 mb-6">点击"菜单管理"添加新菜品</p>
+                    <a href="./manage_menu.html" 
+                       class="inline-block px-6 py-3 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors">
+                        ➕ 添加菜品
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化 Vue 实例
+        const { createApp } = Vue;
+        
+        const app = createApp({
+            data() {
+                return {
+                    dishes: [],
+                    loading: false,
+                    message: null
+                };
+            },
+            computed: {
+                // 计算菜系列表
+                cuisines() {
+                    const cuisineSet = new Set();
+                    this.dishes.forEach(dish => {
+                        if (dish.cuisine) {
+                            cuisineSet.add(dish.cuisine);
+                        }
+                    });
+                    return Array.from(cuisineSet).sort();
+                },
+                // 最新菜品（最多显示6个）
+                latestDishes() {
+                    return [...this.dishes]
+                        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+                        .slice(0, 6);
+                }
+            },
+            mounted() {
+                // 页面加载时获取菜品数据
+                this.fetchDishes();
+            },
+            methods: {
+                // 获取菜品数据
+                fetchDishes() {
+                    this.loading = true;
+                    fetch('/api/dishes')
+                        .then(response => response.json())
+                        .then(data => {
+                            this.dishes = data;
+                            this.loading = false;
+                        })
+                        .catch(error => {
+                            console.error('Error fetching dishes:', error);
+                            this.loading = false;
+                            this.showMessage('获取菜品数据失败，请稍后重试', 'error');
+                        });
+                },
+                // 显示消息提示
+                showMessage(text, type = 'info') {
+                    this.message = { text, type };
+                    setTimeout(() => {
+                        this.message = null;
+                    }, 3000);
+                },
+                // 格式化日期
+                formatDate(timestamp) {
+                    const date = new Date(timestamp);
+                    return date.toLocaleString('zh-CN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            }
+        });
+        
+        // 挂载 Vue 实例
+        app.mount('#app');
+    </script>
+</body>
+</html>

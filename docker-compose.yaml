@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  kevin-private-kitchen:
+    # 假设您的项目根目录中包含 Dockerfile
+    build: .
+    container_name: kevin_kitchen_prod
+    
+    # 解决权限问题的关键配置：
+    environment:
+      - PUID=1000          # 您的 User ID
+      - PGID=10            # 您的 Group ID (admin)
+      - PYTHONUNBUFFERED=1
+      - TZ=Asia/Shanghai   # 设置时区
+      
+    ports:
+      - "8000:8000"     # 端口映射
+      
+    volumes:
+      # 数据持久化
+      - ./smart_menu.db:/app/smart_menu.db
+      - ./web_ready_images:/app/web_ready_images
+      
+    restart: unless-stopped
